@@ -1009,7 +1009,6 @@ setVolume();
 
 // 16:55〜17:00 蛍の光再生制御
 let lastHotaruPlayedDate = '';
-let isHotaruUnlocked = false;
 
 // 蛍の光のオンオフ（初期値はオン。設定はローカルストレージに保存）
 let hotaruEnabled = localStorage.getItem('hotaruEnabled') !== '0';
@@ -1048,36 +1047,50 @@ function isHotaruTime() {
     return nowMinutes >= 16 * 60 + 55 && nowMinutes < 17 * 60;
 }
 
-// ユーザー操作時に自動再生制限を事前解除（無音で一瞬再生・停止）
-function unlockHotaruAudio() {
-    if (isHotaruUnlocked || !hotaruAudio || !hotaruAudio.paused) return;
-    isHotaruUnlocked = true;
+// ユーザー操作時に自動再生制限を事前解除（音量0で一瞬再生・停止）
+// muted での再生は Safari では解除扱いにならないことがあるため、音量0で鳴らす
+const unlockedAudios = new Set();
 
-    if (isHotaruTime()) {
-        handleHotaruSchedule();
-        return;
-    }
+function unlockAudioElement(el) {
+    if (!el || unlockedAudios.has(el) || !el.paused) return;
+    unlockedAudios.add(el);
 
-    const prevMuted = hotaruAudio.muted;
-    hotaruAudio.muted = true;
-    const playPromise = hotaruAudio.play();
+    el.volume = 0;
+    const playPromise = el.play();
     if (playPromise && typeof playPromise.then === 'function') {
         playPromise.then(() => {
-            hotaruAudio.pause();
-            hotaruAudio.currentTime = 0;
-            hotaruAudio.muted = prevMuted;
+            el.pause();
+            el.currentTime = 0;
+            setVolume();
         }).catch(() => {
-            hotaruAudio.muted = prevMuted;
-            isHotaruUnlocked = false;
+            setVolume();
+            unlockedAudios.delete(el); // 失敗したら次の操作で再挑戦
         });
     } else {
-        hotaruAudio.pause();
-        hotaruAudio.currentTime = 0;
-        hotaruAudio.muted = prevMuted;
+        el.pause();
+        el.currentTime = 0;
+        setVolume();
     }
 }
 
-document.addEventListener('pointerdown', unlockHotaruAudio, { passive: true });
+function unlockAllAudio(event) {
+    // 蛍の光：再生時間中ならそのまま流し、そうでなければ解除だけ行う
+    if (hotaruAudio && !unlockedAudios.has(hotaruAudio)) {
+        if (isHotaruTime() && hotaruEnabled) {
+            unlockedAudios.add(hotaruAudio);
+            handleHotaruSchedule();
+        } else {
+            unlockAudioElement(hotaruAudio);
+        }
+    }
+
+    // アラーム音：音量アイコンを押したときはその場で鳴らすので解除処理はしない
+    if (!(event && event.target && event.target.id === 'volumeImage')) {
+        unlockAudioElement(audio);
+    }
+}
+
+document.addEventListener('pointerdown', unlockAllAudio, { passive: true });
 
 function handleHotaruSchedule() {
     if (!hotaruAudio || !(now instanceof Date)) return;
