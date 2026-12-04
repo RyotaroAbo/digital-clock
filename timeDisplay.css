@@ -151,6 +151,7 @@ body{
     justify-content: center;
     align-items: center;
     font-size: 30px;
+    overflow-y: auto;
 }
 
 .overlay.active{
@@ -407,4 +408,48 @@ body{
     height: 30px;
     top: 200px;
     right: 25px;
+  }
+
+  .hotaru-controls{
+    margin: 16px 3% 0;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .hotaru-label{
+    margin: 0 3%;
+    font-size: 16px;
+    color: #ffffff;
+  }
+
+  .hotaru-toggle-btn{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 20px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 9999px;
+    cursor: pointer;
+    color: #ffffff;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+  }
+
+  .hotaru-toggle-btn.is-off{
+    opacity: 0.6;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .hotaru-alarm-icon{
+    height: 26px;
+    width: 22px;
+  }
+
+  .hotaru-status{
+    margin: 0;
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffffff;
+    min-width: 2.2em;
+    text-align: center;
   }
