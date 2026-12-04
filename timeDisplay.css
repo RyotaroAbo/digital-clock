@@ -408,3 +408,17 @@ body{
     top: 200px;
     right: 25px;
   }
+
+/* 蛍の光の行 */
+.hotaru-label input[type='text'] {
+    cursor: default;
+}
+
+.hotaru-spacer {
+    visibility: hidden;
+}
+
+.alarm-placeholder {
+    visibility: hidden;
+    pointer-events: none;
+}

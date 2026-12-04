@@ -901,8 +901,8 @@ $(document).ready(function () {
         }
     }
 
-    // クリックイベントを全ての画像に適用
-    $('.clickable-alarm').on('click', function () {
+    // クリックイベントを全ての画像に適用（蛍の光のベルと配置用のダミーは除く）
+    $('.clickable-alarm').not('#alarm-hotaru, .alarm-placeholder').on('click', function () {
         const currentId = $(this).attr('id'); // クリックされた画像のIDを取得
         const parts = currentId.split('-'); // IDを分解
         const rowIndex = parseInt(parts[1]) - 1; // 行インデックスを取得（1から始まるので-1）
@@ -1011,6 +1011,37 @@ setVolume();
 let lastHotaruPlayedDate = '';
 let isHotaruUnlocked = false;
 
+// 蛍の光のオンオフ（初期値はオン。設定はローカルストレージに保存）
+let hotaruEnabled = localStorage.getItem('hotaruEnabled') !== '0';
+
+function renderHotaruBell() {
+    $('#alarm-hotaru')
+        .attr('src', hotaruEnabled ? 'alarm-on.png' : 'alarm-off.png')
+        .attr('alt', hotaruEnabled ? 'alarm-on' : 'alarm-off');
+}
+
+$(document).ready(function () {
+    renderHotaruBell();
+
+    $('#alarm-hotaru').on('click', function () {
+        hotaruEnabled = !hotaruEnabled;
+        localStorage.setItem('hotaruEnabled', hotaruEnabled ? '1' : '0');
+        renderHotaruBell();
+
+        if (!hotaruEnabled) {
+            // 再生中にオフにしたら止める
+            if (hotaruAudio && !hotaruAudio.paused) {
+                hotaruAudio.pause();
+                hotaruAudio.currentTime = 0;
+            }
+        } else {
+            // 16:55〜17:00 の間にオンにしたら、その場から流す
+            lastHotaruPlayedDate = '';
+            handleHotaruSchedule();
+        }
+    });
+});
+
 function isHotaruTime() {
     if (!(now instanceof Date)) return false;
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -1053,7 +1084,7 @@ function handleHotaruSchedule() {
 
     const todayKey = now.toDateString();
 
-    if (isHotaruTime()) {
+    if (hotaruEnabled && isHotaruTime()) {
         if (lastHotaruPlayedDate !== todayKey) {
             lastHotaruPlayedDate = todayKey;
             hotaruAudio.currentTime = 0;
