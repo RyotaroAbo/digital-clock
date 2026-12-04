@@ -151,6 +151,16 @@ body{
     justify-content: center;
     align-items: center;
     font-size: 30px;
+    overflow-y: auto; /* 画面に収まらないときはスクロールできるように */
+}
+
+/* 中央寄せのまま、はみ出したときに上が切れないようにする */
+.overlay > p{
+    margin-top: auto;
+}
+
+.overlay > .form-group{
+    margin-bottom: auto;
 }
 
 .overlay.active{
@@ -227,7 +237,7 @@ body{
     display: flex;
     flex-direction: row;
     justify-content: space-between;
-    margin: 40px 3%;
+    margin: 24px 3%;
     align-items: center;
 }
 
