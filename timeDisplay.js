@@ -1008,59 +1008,8 @@ inputRange.addEventListener('input', setVolume);
 setVolume();
 
 // 16:55〜17:00 蛍の光再生制御
-let hotaruEnabled = true;
 let lastHotaruPlayedDate = '';
 let isHotaruUnlocked = false;
-
-function updateHotaruToggleUI() {
-    const toggleBtn = document.getElementById('hotaru-toggle-btn');
-    const toggleImg = document.getElementById('hotaru-toggle-img');
-    const toggleStatus = document.getElementById('hotaru-toggle-status');
-    if (!toggleBtn || !toggleImg || !toggleStatus) return;
-
-    if (hotaruEnabled) {
-        toggleImg.src = 'alarm-on.png';
-        toggleImg.alt = 'alarm-on';
-        toggleStatus.textContent = 'ON';
-        toggleBtn.classList.remove('is-off');
-    } else {
-        toggleImg.src = 'alarm-off.png';
-        toggleImg.alt = 'alarm-off';
-        toggleStatus.textContent = 'OFF';
-        toggleBtn.classList.add('is-off');
-    }
-}
-
-$(document).ready(function () {
-    const urlParams = new URLSearchParams(window.location.search);
-    const useLocalStorage = !urlParams.has('new');
-    const savedHotaru = localStorage.getItem('hotaruEnabled');
-
-    if (useLocalStorage && savedHotaru !== null) {
-        hotaruEnabled = savedHotaru === 'true';
-    } else {
-        hotaruEnabled = true;
-    }
-
-    updateHotaruToggleUI();
-
-    $('#hotaru-toggle-btn').on('click', function () {
-        hotaruEnabled = !hotaruEnabled;
-        localStorage.setItem('hotaruEnabled', String(hotaruEnabled));
-        updateHotaruToggleUI();
-
-        if (!hotaruEnabled) {
-            if (hotaruAudio && !hotaruAudio.paused) {
-                hotaruAudio.pause();
-                hotaruAudio.currentTime = 0;
-            }
-            lastHotaruPlayedDate = '';
-        } else if (isHotaruTime()) {
-            lastHotaruPlayedDate = '';
-            handleHotaruSchedule();
-        }
-    });
-});
 
 function isHotaruTime() {
     if (!(now instanceof Date)) return false;
@@ -1074,9 +1023,7 @@ function unlockHotaruAudio() {
     isHotaruUnlocked = true;
 
     if (isHotaruTime()) {
-        if (hotaruEnabled) {
-            handleHotaruSchedule();
-        }
+        handleHotaruSchedule();
         return;
     }
 
@@ -1103,14 +1050,6 @@ document.addEventListener('pointerdown', unlockHotaruAudio, { passive: true });
 
 function handleHotaruSchedule() {
     if (!hotaruAudio || !(now instanceof Date)) return;
-
-    if (!hotaruEnabled) {
-        if (!hotaruAudio.paused) {
-            hotaruAudio.pause();
-            hotaruAudio.currentTime = 0;
-        }
-        return;
-    }
 
     const todayKey = now.toDateString();
 
