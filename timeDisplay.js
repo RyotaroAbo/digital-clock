@@ -4,6 +4,7 @@ window.addEventListener('load', function () {
     colorChange();
     localStorageClear();
     titleEdit();
+    syncWakeLockWithFullscreen();
 })
 
 function titleEdit(){
@@ -534,34 +535,93 @@ $(".openbtn").click(function () {
     isOpen = !isOpen;
 });
 
+function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function isBrowserFullscreen() {
+    return (
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        (Math.abs(window.innerHeight - window.screen.height) <= 2 &&
+            Math.abs(window.innerWidth - window.screen.width) <= 2)
+    );
+}
+
+function isFullScreenActive() {
+    return Boolean(getFullscreenElement()) || isBrowserFullscreen();
+}
+
 let isFullScreenOpen = false;
 //フルスクリーンボタン
-function toggleFullScreen() {
-    if (isFullScreenOpen) {
-        if (document.fullscreenElement) {
-            document.exitFullscreen();
+async function toggleFullScreen() {
+    try {
+        if (getFullscreenElement()) {
+            if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                await document.webkitExitFullscreen();
+            }
+            console.log("フルスクリーンoff");
+        } else {
+            const el = document.documentElement;
+            if (el.requestFullscreen) {
+                await el.requestFullscreen();
+            } else if (el.webkitRequestFullscreen) {
+                await el.webkitRequestFullscreen();
+            }
+            console.log("フルスクリーンon");
+            await enableWakeLock();
         }
-        console.log("フルスクリーンoff");
-    } else {
-        document.documentElement.requestFullscreen();
-        enableWakeLock()
-        console.log("フルスクリーンon");
+    } catch (error) {
+        console.error("フルスクリーン切り替えに失敗しました。", error);
     }
-    isFullScreenOpen = !isFullScreenOpen;
 }
-//fullScreenbtnが押された時、activeを切り替え
+
+//fullScreenbtnが押された時
 $(".fullScreenbtn").click(function () {
-    $(this).toggleClass('active');
     toggleFullScreen();
 });
 
-//フルスクリーンOFFになったら...
-document.addEventListener('fullscreenchange', function () {
-    if (!document.fullscreenElement) {
-        // フルスクリーンがオフになったときに実行したい関数をここに呼び出す
-        document.querySelector(".fullScreenbtn").classList.remove('active');
-        isFullScreenOpen = false;
-        disableWakeLock();
+//フルスクリーン状態に合わせてWake Lockとボタン状態を同期
+async function syncWakeLockWithFullscreen() {
+    const fsEl = getFullscreenElement();
+    const fullScreenBtn = document.querySelector(".fullScreenbtn");
+    if (fullScreenBtn) {
+        fullScreenBtn.classList.toggle('active', Boolean(fsEl));
+    }
+    isFullScreenOpen = Boolean(fsEl);
+
+    if (isFullScreenActive() && document.visibilityState === 'visible') {
+        await enableWakeLock();
+    } else {
+        await disableWakeLock();
+    }
+}
+
+document.addEventListener('fullscreenchange', syncWakeLockWithFullscreen);
+document.addEventListener('webkitfullscreenchange', syncWakeLockWithFullscreen);
+
+// macOSの緑ボタンやショートカットによるブラウザ全画面化にも対応
+const fullscreenMediaQuery = window.matchMedia('(display-mode: fullscreen)');
+if (fullscreenMediaQuery.addEventListener) {
+    fullscreenMediaQuery.addEventListener('change', syncWakeLockWithFullscreen);
+}
+window.addEventListener('resize', syncWakeLockWithFullscreen);
+
+// タブ切り替えやデスクトップ移動から復帰したときにWake Lockを再取得
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isFullScreenActive()) {
+        enableWakeLock();
+    }
+});
+window.addEventListener('focus', () => {
+    if (document.visibilityState === 'visible' && isFullScreenActive()) {
+        enableWakeLock();
+    }
+});
+document.addEventListener('pointerdown', () => {
+    if (document.visibilityState === 'visible' && isFullScreenActive() && (!wakeLock || wakeLock.released)) {
+        enableWakeLock();
     }
 });
 
@@ -682,46 +742,63 @@ function progressBarSet(startDate, endDate, timeTable) {
 
 
 let wakeLock = null; // wakeLockオブジェクトを格納する変数
-let timeoutId = 0; //タイムアウトID
+let isRequestingWakeLock = false; // 多重リクエスト防止フラグ
+let timeoutId = null; //タイムアウトID
+
 //Wake Lock ON
 async function enableWakeLock() {
+    if (isRequestingWakeLock) return;
+    if (wakeLock !== null && !wakeLock.released) return;
+    if (document.visibilityState !== 'visible') return;
+
+    isRequestingWakeLock = true;
     try {
         // Wake Lock APIをサポートしているか確認
         if ('wakeLock' in navigator) {
             // Wake Lockを要求し、Wake Lockオブジェクトを取得
-            wakeLock = await navigator.wakeLock.request('screen');
+            const sentinel = await navigator.wakeLock.request('screen');
+
+            // リクエスト完了前に全画面解除や非表示になった場合は即座に解放
+            if (!isFullScreenActive() || document.visibilityState !== 'visible') {
+                await sentinel.release();
+                return;
+            }
+
+            wakeLock = sentinel;
+            sentinel.addEventListener('release', () => {
+                console.log('Wake Lockが解除されました。');
+                if (wakeLock === sentinel) {
+                    wakeLock = null;
+                }
+            });
 
             // Wake Lockが取得できたら、成功メッセージを表示
             console.log('Wake LockがONになりました。');
-            //タイムアウト開始
+            // 既存のタイムアウトがあればキャンセルして開始
+            timeoutId = cancelTimeout(timeoutId);
             timeoutId = startTimeout();
-            //console.log("ID->"+timeoutId);
         } else {
             console.log('Wake Lock APIはこのブラウザでサポートされていません。');
         }
     } catch (error) {
         console.error('Wake Lockを有効にできませんでした。', error);
+    } finally {
+        isRequestingWakeLock = false;
     }
 }
 
 //Wake Lock OFF
 async function disableWakeLock() {
     try {
+        timeoutId = cancelTimeout(timeoutId);
         // wakeLockオブジェクトが存在するか確認
         if (wakeLock !== null) {
-            //タイムアウトが続行中のみ
-            if (checkTimeout()) {
-                // Wake Lockを解放
-                await wakeLock.release();
-
-                // Wake Lockが解放されたら、成功メッセージを表示
-                console.log('Wake LockがOFFになりました。');
-
-                timeoutId = null;
-                timeoutId = cancelTimeout(timeoutId);
+            const sentinel = wakeLock;
+            wakeLock = null;
+            if (!sentinel.released) {
+                await sentinel.release();
             }
-        } else {
-            console.log('Wake LockがONにされていません。');
+            console.log('Wake LockがOFFになりました。');
         }
     } catch (error) {
         console.error('Wake Lockを解放できませんでした。', error);
@@ -734,7 +811,7 @@ console.log("フルスクリーンボタンを押してから" + TimeoutMinutes 
 // setTimeoutを実行する関数
 
 function startTimeout() {
-    timeoutIdOutput = null;
+    let timeoutIdOutput = null;
 
     if (TimeoutMinutes > 0) {
         //「この時間までスリープ機能をブロックします。」メッセージ
@@ -751,23 +828,19 @@ function startTimeout() {
 }
 
 // setTimeoutをキャンセルする関数
-function cancelTimeout(timeoutId) {
-    if (checkTimeout()) {
-        clearTimeout(timeoutId);
+function cancelTimeout(id) {
+    if (id) {
+        clearTimeout(id);
         console.log("setTimeoutがキャンセルされました。");
         return null;
     }
-    return timeoutId;
+    return null;
 }
 
 // setTimeoutが動作中かどうかを確認する
 // trueなら実行したい
 function checkTimeout() {
-    if (timeoutId) {
-        return true;
-    } else {
-        return false;
-    }
+    return Boolean(timeoutId);
 }
 
 // 18個の画像の状態を格納する2次元配列(初期設定で3~6コマ目の日誌を記入するアラームはオンにする)
