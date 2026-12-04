@@ -984,11 +984,15 @@ $(document).ready(function () {
 
 //アラーム音
 const audio = document.getElementById('audio');
+const hotaruAudio = document.getElementById('hotaruAudio');
 
 // 音量を設定する関数
 function setVolume() {
     const volume = inputRange.value / 100; // 0.0から1.0の範囲に変換
     audio.volume = volume; // 音量を設定
+    if (hotaruAudio) {
+        hotaruAudio.volume = volume;
+    }
 }
 
 // 画像をクリックしたときのイベントリスナー
@@ -1002,6 +1006,71 @@ inputRange.addEventListener('input', setVolume);
 
 // 初期音量を設定
 setVolume();
+
+// 16:55〜17:00 蛍の光再生制御
+let lastHotaruPlayedDate = '';
+let isHotaruUnlocked = false;
+
+function isHotaruTime() {
+    if (!(now instanceof Date)) return false;
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    return nowMinutes >= 16 * 60 + 55 && nowMinutes < 17 * 60;
+}
+
+// ユーザー操作時に自動再生制限を事前解除（無音で一瞬再生・停止）
+function unlockHotaruAudio() {
+    if (isHotaruUnlocked || !hotaruAudio || !hotaruAudio.paused) return;
+    isHotaruUnlocked = true;
+
+    if (isHotaruTime()) {
+        handleHotaruSchedule();
+        return;
+    }
+
+    const prevMuted = hotaruAudio.muted;
+    hotaruAudio.muted = true;
+    const playPromise = hotaruAudio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+        playPromise.then(() => {
+            hotaruAudio.pause();
+            hotaruAudio.currentTime = 0;
+            hotaruAudio.muted = prevMuted;
+        }).catch(() => {
+            hotaruAudio.muted = prevMuted;
+            isHotaruUnlocked = false;
+        });
+    } else {
+        hotaruAudio.pause();
+        hotaruAudio.currentTime = 0;
+        hotaruAudio.muted = prevMuted;
+    }
+}
+
+document.addEventListener('pointerdown', unlockHotaruAudio, { passive: true });
+
+function handleHotaruSchedule() {
+    if (!hotaruAudio || !(now instanceof Date)) return;
+
+    const todayKey = now.toDateString();
+
+    if (isHotaruTime()) {
+        if (lastHotaruPlayedDate !== todayKey) {
+            lastHotaruPlayedDate = todayKey;
+            hotaruAudio.currentTime = 0;
+            setVolume();
+            const playPromise = hotaruAudio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch((error) => {
+                    console.error('蛍の光の再生に失敗しました:', error);
+                    lastHotaruPlayedDate = '';
+                });
+            }
+        }
+    } else if (!hotaruAudio.paused) {
+        hotaruAudio.pause();
+        hotaruAudio.currentTime = 0;
+    }
+}
 
 //時間を見て アラームを流すか
 function shouldTriggerAlarm() {
@@ -1039,6 +1108,9 @@ function shouldTriggerAlarm() {
             alarmPlay();
         }
     }
+
+    // 16:55〜17:00 の蛍の光再生チェック
+    handleHotaruSchedule();
 }
 
 function alarmPlay() {
