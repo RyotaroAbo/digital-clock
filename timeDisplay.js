@@ -76,6 +76,16 @@ const timeTable = [
     ['afterSchool', '16:25', '16:59', 2],
 ];
 
+// 終了時刻は「その分の59秒まで」を含む（例 15:04 → 15:04:59 まで授業）。
+// チャイムや残り時間の計算では、実際に終わる瞬間＝次の分（15:05:00）を使う。
+function endToMinutes(hm) {
+    const [h, m] = hm.split(':').map(Number);
+    return h * 60 + m + 1;
+}
+function minutesToHM(total) {
+    return [Math.floor(total / 60), total % 60];
+}
+
 function updateSubject() {
 
     const schedule = [
@@ -296,9 +306,7 @@ function updateSubject() {
         }
     }
 
-    diaryStartTime =
-        parseInt(diaryStartTime.split(':')[0]) * 60 +
-        parseInt(diaryStartTime.split(':')[1]);
+    diaryStartTime = endToMinutes(diaryStartTime);
     //日誌メッセージを表示
     let diaryMessage = '残り{n分}になりました。日誌を記入しましょう！';
     let countAlarm = 0;
@@ -347,7 +355,7 @@ function updateSubject() {
     }
     //放課後のこり10分になったらカウントダウン（忘れてそう）<-忘れてた
     if (currentSubject[0] == 'afterSchool') {
-        countdownEndTime = timeTable[timeTable.length - 1][2];
+        countdownEndTime = minutesToHM(endToMinutes(timeTable[timeTable.length - 1][2])).map((v, k) => k ? String(v).padStart(2, '0') : v).join(':');
         countdownMessageOutput(countdownEndTime, nowTime, nowSecond, currentSchedule, countdownText, currentSubject)
     }
 }
@@ -729,7 +737,7 @@ function progressBarSet(startDate, endDate, timeTable) {
         startTime.setSeconds(0);
 
         endTime.setHours(endHour);
-        endTime.setMinutes(endMinute);
+        endTime.setMinutes(parseInt(endMinute) + 1); // 終了の分の59秒まで含める
         endTime.setSeconds(0);
     }
 
@@ -1131,8 +1139,9 @@ function shouldTriggerAlarm() {
 
     for (let i = 0; i < alarmTimeTable.length; i++) {
         alarmTimeTable[i][0] = alarmTimeTable[i][0].split(':').map(Number);
-        alarmTimeTable[i][2] = alarmTimeTable[i][2].split(':').map(Number);
-        alarmTimeTable[i][1] = [alarmTimeTable[i][2][0], alarmTimeTable[i][2][1] - 5];
+        const endMinutes = endToMinutes(alarmTimeTable[i][2]);
+        alarmTimeTable[i][2] = minutesToHM(endMinutes);     // 終わりのチャイム（例 15:05:00）
+        alarmTimeTable[i][1] = minutesToHM(endMinutes - 5); // 5分前のチャイム（例 15:00:00）
 
         for (let j = 0; j < alarmStates[i].length; j++) {
             if (alarmStates[i][j] === 1) {
