@@ -73,7 +73,7 @@ const timeTable = [
     ['fifthPeriod', '14:15', '15:04', 1],
     ['sixthPeriod', '15:15', '16:04', 1],
     ['endTime', '16:05', '16:24', 0],
-    ['afterSchool', '16:20', '16:59', 2],
+    ['afterSchool', '16:25', '16:59', 2],
 ];
 
 function updateSubject() {
