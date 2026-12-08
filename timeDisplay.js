@@ -64,16 +64,16 @@ setInterval(updateDate, 250);
 2→日誌なし、次回予告あり(例外扱い。個別で分岐を用意する)
  */
 const timeTable = [
-    ['startTime', '9:30', '9:40', 0],
-    ['firstPeriod', '9:45', '10:35', 1],
-    ['secondPeriod', '10:45', '11:35', 1],
-    ['thirdPeriod', '11:45', '12:35', 1],
-    ['lunchBreak', '12:35', '13:15', 2],
-    ['fourthPeriod', '13:15', '14:05', 1],
-    ['fifthPeriod', '14:15', '15:05', 1],
-    ['sixthPeriod', '15:15', '16:05', 1],
-    ['endTime', '16:05', '16:20', 0],
-    ['afterSchool', '16:20', '17:00', 2],
+    ['startTime', '9:30', '9:39', 0],
+    ['firstPeriod', '9:45', '10:34', 1],
+    ['secondPeriod', '10:45', '11:34', 1],
+    ['thirdPeriod', '11:45', '12:34', 1],
+    ['lunchBreak', '12:35', '13:14', 2],
+    ['fourthPeriod', '13:15', '14:04', 1],
+    ['fifthPeriod', '14:15', '15:04', 1],
+    ['sixthPeriod', '15:15', '16:04', 1],
+    ['endTime', '16:05', '16:24', 0],
+    ['afterSchool', '16:20', '16:59', 2],
 ];
 
 function updateSubject() {
