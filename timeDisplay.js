@@ -994,10 +994,10 @@ $(document).ready(function () {
 const audio = document.getElementById('audio');
 const hotaruAudio = document.getElementById('hotaruAudio');
 
-// 蛍の光だけ、通常の音量より何ポイント大きくするか（2026-12-10 追加）
+// 蛍の光だけ、通常の音量より何ポイント大きくするか
 // 例: スライダーが20%なら蛍の光は70%、50%なら上限の100%になる。
 // 大きさ具合を変えたいときは、この数字だけを変更する。
-const HOTARU_VOLUME_BOOST = 50;
+const HOTARU_VOLUME_BOOST = 80;
 
 // 蛍の光専用の音量（0.0から1.0）。チャイムの音量には影響しない。
 function getHotaruVolume() {
